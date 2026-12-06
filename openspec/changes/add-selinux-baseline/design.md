@@ -38,8 +38,34 @@ policycoreutils-python-utils`, numa transação só, depois de um snapshot.
    `/.autorelabel`. Resultado: política `policy.35` e `file_contexts` presentes,
    modo permissive, GRUB sem `enforcing=1`.
 
-A qualificação pós-reboot (relabel, `sestatus`, `pkexec`, `snapper`, AVCs)
-ainda está pendente e deve ser anexada aqui.
+### Pós-reboot na mesma máquina (06/12/2026)
+
+5. **Relabel ignorado no primeiro reboot.** Com `/.autorelabel` presente, o
+   boot das 14:44 não rotulou nada: o initrd (03/12) era anterior ao
+   `selinux-autorelabel` e não tinha o hook dracut `98selinux-microos`.
+   Corrigido com `dracut -f`; no boot das 14:48 o relabel rodou
+   (`/.autorelabel` removido, `/usr/bin/bash` com `shell_exec_t`). O
+   procedimento de adesão e a receita precisam regenerar o initrd depois dos
+   pacotes de política.
+6. **Estado.** `sestatus`: habilitado, política `targeted` carregada, modo
+   permissive. `pkexec` funciona (inclusive `lyra-driver-helper plan`, que
+   detectou a G07) e o `snapper` voltou a criar snapshots (timeline das 15:00
+   e o par pre/post de um `zypper in`).
+7. **AVCs.** Oito negações no boot, todas do `vegad`, que não tem domínio
+   próprio: o binário fica com `lib_t` e roda como `init_t`.
+   - `init_t → gpg_exec_t:file { execute read open execute_no_trans }` e
+     `init_t self:process setpgid`: o `vegad sync-trusted-keys`, que roda a
+     cada boot, executa `/usr/bin/gpg`;
+   - `init_t → rpm_var_cache_t:dir rmdir`: o systemd removendo `zypp.tmp`
+     após o `vegad check-updates`.
+   Em enforcing, a verificação de assinaturas do `vegad` falharia. Na máquina
+   foi instalado um módulo local (`vegad_local`, via `audit2allow`); depois
+   dele os timers do `vegad`, `zypper refresh`, `zypper in` real e o
+   `lyra-driver-helper` via `pkexec` não geraram negações. O módulo libera o
+   `init_t` inteiro e **não** vai para a imagem: a correção é a da tarefa 5.2.
+   Registro também em `lyraos-desktop/docs/iso-fix-tracker.md` (SEL-01).
+8. **Ainda não observado:** `vegad-first-update` (só no primeiro boot), ações
+   do Vega GTK, instalação NVIDIA e `zypper up` com atualizações reais.
 
 ## Receita KIWI
 
@@ -116,7 +142,8 @@ derivado da evidência acima:
 1. snapshot;
 2. `zypper in` da política com o plugin desligado só nessa transação;
 3. reinstalar a política com o plugin ligado;
-4. `SELINUX=permissive`, `/.autorelabel`, reboot;
+4. `SELINUX=permissive`, `/.autorelabel`, `dracut -f` (o initrd precisa do
+   hook de relabel), reboot;
 5. revisar AVCs antes de qualquer mudança de modo.
 
 Nunca deixar `/etc/selinux/config` em enforcing com política incompleta. Se o
