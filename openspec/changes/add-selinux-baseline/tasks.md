@@ -8,7 +8,7 @@
 
 ## 2. Evidência
 - [x] 2.1 Adesão manual na máquina do mantenedor até permissive com relabel agendado (06/12/2026)
-- [ ] 2.2 Anexar o pós-reboot dessa máquina: `sestatus`, `pkexec`, `snapper`, AVCs
+- [x] 2.2 Anexar o pós-reboot dessa máquina: `sestatus`, `pkexec`, `snapper`, AVCs (06/12/2026)
 - [ ] 2.3 Reproduzir a falha do `rpm-plugin-selinux` numa VM limpa e registrar o log
 
 ## 3. lyraos-desktop
